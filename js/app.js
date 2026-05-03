@@ -1,6 +1,9 @@
 import { Storage } from "./storage.js";
-import { updateUI } from "./ui.js";
+import { UI } from "./ui.js";
 import { Calcs } from "./calculations.js";
+
+// Делаем функции доступными глобально для onclick в HTML
+window.UI = UI;
 
 const App = {
   state: {
@@ -49,17 +52,16 @@ const App = {
       this.render();
     };
 
-    document.querySelectorAll(".nav-item").forEach(
-      (btn) =>
-        (btn.onclick = () => {
-          this.state.view = btn.dataset.tab;
-          document
-            .querySelectorAll(".nav-item")
-            .forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          this.render();
-        }),
-    );
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.onclick = () => {
+        this.state.view = btn.dataset.tab;
+        document
+          .querySelectorAll(".nav-item")
+          .forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        this.render();
+      };
+    });
 
     document.getElementById("addItemBtn").onclick = () => {
       this.state.mode = "edit";
@@ -67,13 +69,18 @@ const App = {
       UI.toggleSidePanel(true);
       this.renderForm();
     };
+
     document.getElementById("closePanel").onclick = () =>
       UI.toggleSidePanel(false);
+    document.getElementById("modalOverlay").onclick = () =>
+      UI.toggleSidePanel(false);
+
     document.getElementById("mainForm").onsubmit = (e) => {
       e.preventDefault();
       this.handleFormSubmit(e.target);
     };
 
+    // Глобальные методы для UI
     window.openVacations = (id) => {
       this.state.mode = "vacation";
       this.state.editingEmployeeId = id;
@@ -84,16 +91,6 @@ const App = {
     window.deleteItem = (id) => {
       if (confirm("Удалить?")) this.deleteItem(id);
     };
-
-    document.getElementById("tableWrapper").onclick = (e) => {
-      const row = e.target.closest("tr[data-emp-id]");
-      if (row && !e.target.closest("button")) {
-        this.state.mode = "edit";
-        this.state.editingEmployeeId = row.dataset.empId;
-        UI.toggleSidePanel(true);
-        this.renderForm();
-      }
-    };
   },
 
   render() {
@@ -101,21 +98,27 @@ const App = {
     const container = document.getElementById("tableWrapper");
     document.getElementById("viewTitle").textContent =
       this.state.view === "projects" ? "Проекты" : "Сотрудники";
-    this.state.view === "projects"
-      ? UI.renderProjects(
-          data.projects,
-          data.employees,
-          container,
-          this.state.year,
-          this.state.month,
-          Calcs,
-        )
-      : UI.renderEmployees(data.employees, container);
+
+    if (this.state.view === "projects") {
+      UI.renderProjects(
+        data.projects,
+        data.employees,
+        container,
+        this.state.year,
+        this.state.month,
+        Calcs,
+      );
+    } else {
+      UI.renderEmployees(data.employees, container);
+    }
   },
 
   renderForm() {
     const form = document.getElementById("mainForm");
     const data = Storage.getMonthData(this.state.year, this.state.month);
+    document.getElementById("panelTitle").textContent =
+      this.state.mode === "vacation" ? "Календарь отпусков" : "Редактирование";
+
     if (this.state.mode === "vacation") {
       const emp = data.employees.find(
         (e) => e.id === this.state.editingEmployeeId,
@@ -136,15 +139,16 @@ const App = {
   handleFormSubmit(formElement) {
     const data = Storage.getMonthData(this.state.year, this.state.month);
     const formData = new FormData(formElement);
+
     if (this.state.editingEmployeeId && this.state.mode === "edit") {
       const emp = data.employees.find(
         (e) => e.id === this.state.editingEmployeeId,
       );
-      const ids = formData.getAll("projectId");
-      emp.assignments = ids.map((id) => ({
+      const selectedProjectIds = formData.getAll("projectId");
+      emp.assignments = selectedProjectIds.map((id) => ({
         projectId: id,
-        capacity: parseFloat(formData.get(`cap_${id}`)),
-        fit: parseFloat(formData.get(`fit_${id}`)),
+        capacity: parseFloat(formData.get(`cap_${id}`)) || 0,
+        fit: parseFloat(formData.get(`fit_${id}`)) || 1,
       }));
     } else {
       const newItem = {
@@ -153,10 +157,16 @@ const App = {
         assignments: [],
         vacations: [],
       };
-      this.state.view === "projects"
-        ? data.projects.push(newItem)
-        : data.employees.push(newItem);
+      if (this.state.view === "projects") {
+        newItem.budget = parseFloat(newItem.budget);
+        newItem.capacity = parseFloat(newItem.capacity);
+        data.projects.push(newItem);
+      } else {
+        newItem.salary = parseFloat(newItem.salary);
+        data.employees.push(newItem);
+      }
     }
+
     Storage.saveMonthData(this.state.year, this.state.month, data);
     UI.toggleSidePanel(false);
     this.render();
@@ -184,10 +194,25 @@ const App = {
   },
 
   renderProjectFields(f) {
-    f.innerHTML = `<input name="name" placeholder="Название" required><input name="company" placeholder="Компания" required><input name="budget" type="number" placeholder="Бюджет" required><input name="capacity" type="number" placeholder="Мощность" required><button class="btn btn-add">Создать</button>`;
+    f.innerHTML = `
+        <input name="name" placeholder="Название" required>
+        <input name="company" placeholder="Компания" required>
+        <input name="budget" type="number" placeholder="Бюджет" required>
+        <input name="capacity" type="number" step="0.1" placeholder="Целевая мощность" required>
+        <button type="submit" class="btn-add">Создать проект</button>`;
   },
+
   renderEmployeeFields(f) {
-    f.innerHTML = `<input name="name" placeholder="Имя" required><input name="surname" placeholder="Фамилия" required><select name="position"><option>Junior</option><option>Middle</option><option>Senior</option></select><input name="salary" type="number" placeholder="Зарплата" required><button class="btn btn-add">Добавить</button>`;
+    f.innerHTML = `
+        <input name="name" placeholder="Имя" required>
+        <input name="surname" placeholder="Фамилия" required>
+        <select name="position">
+            <option>Junior</option>
+            <option>Middle</option>
+            <option>Senior</option>
+        </select>
+        <input name="salary" type="number" placeholder="Зарплата" required>
+        <button type="submit" class="btn-add">Добавить сотрудника</button>`;
   },
 };
 
