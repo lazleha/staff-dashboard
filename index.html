@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Employee & Project Dashboard</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <aside id="sidebar" class="sidebar">
+            <button id="toggleSidebar" class="toggle-btn">☰</button>
+            <div class="sidebar-content">
+                <div class="period-selectors">
+                    <select id="monthSelect"></select>
+                    <select id="yearSelect">
+                        <option value="2025">2025</option>
+                        <option value="2026" selected>2026</option>
+                        <option value="2027">2027</option>
+                    </select>
+                </div>
+                <nav class="nav-menu">
+                    <button class="nav-item active" data-tab="projects">📁 Проекты</button>
+                    <button class="nav-item" data-tab="employees">👥 Сотрудники</button>
+                </nav>
+                <button id="seedDataBtn" class="btn seed-btn">🌱 Seed Data</button>
+            </div>
+        </aside>
+
+        
+        <main id="mainContent">
+            <header class="main-header">
+                <h1 id="viewTitle">Проекты</h1>
+                <div class="header-actions">
+                    <button id="addItemBtn" class="btn btn-add">+ Добавить</button>
+                </div>
+            </header>
+
+            <div id="filterChips" class="filter-chips"></div>
+            <div id="tableWrapper" class="table-container"></div>
+
+            <footer id="dashboardFooter">
+                <div id="totalIncome" class="total-summary"></div>
+            </footer>
+        </main>
+    </div>
+
+    <div id="sidePanel" class="side-panel">
+    <div class="side-panel-content"> 
+        <button id="closePanel" class="btn-close">&times;</button>
+        <h2 id="panelTitle">Новый проект</h2>
+        <form id="mainForm"></form>
+    </div>
+</div>
+
+    <div id="modalOverlay" class="modal-overlay"></div>
+
+    <script src="js/app.js" type="module"></script>
+</body>
+</html>
